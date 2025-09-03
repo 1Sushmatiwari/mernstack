@@ -1,7 +1,7 @@
 {
   "name": "mernstack",
   "version": "1.0.0",
-  "main": "test.js",
+  "main": "app.js",
   "scripts": {
     "start": "nodemon app.js"
   },
