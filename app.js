@@ -16,7 +16,9 @@ connectToDatabase();
 app.use(
   cors({
     origin: [
-      "https://mernfrontend-gamma.vercel.app/",
+      "https://mernfrontend-gamma.vercel.app",
+      "mernfrontend-sushma-tiwaris-projects.vercel.app",
+      "https://mernfrontend-i075pw5tu-sushma-tiwaris-projects.vercel.app",
       "http://localhost:5173/",
     ],
   })
