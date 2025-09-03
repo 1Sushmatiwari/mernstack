@@ -13,7 +13,15 @@ const URL = `http://localhost:${PORT}/`;
 app.use(express.json()); // for parsing application/json
 
 connectToDatabase();
-app.use(cors({ origin: "*" }));
+app.use(
+  cors({
+    origin: [
+      "https://mernfrontend-gamma.vercel.app/",
+      "http://localhost:5173/",
+    ],
+  })
+);
+const BASE_URL = "https://mernstack-1-qmyb.onrender.com";
 app.get("/", (req, res) => {
   res.status(400).json({ message: "how are u" });
 });
@@ -132,10 +140,36 @@ app.post("/book", upload.single("bookCover"), async (req, res) => {
 //delete operation
 app.delete("/book/:id", async (req, res) => {
   const id = req.params.id;
-  await Book.findByIdAndDelete(id);
-  res.status(200).json({
-    message: "Book Deleted Successfully",
-  });
+
+  try {
+    const book = await Book.findById(id);
+
+    if (!book) {
+      return res.status(404).json({
+        message: "Book not found",
+      });
+    }
+
+    // Delete image file only if it's stored locally (not placeholder or external link)
+    if (book.imageUrl && book.imageUrl.startsWith(BASE_URL)) {
+      const imagePath = book.imageUrl.slice(BASE_URL.length + 1);
+      fs.unlink(`storage/${imagePath}`, (err) => {
+        if (err) console.error("Error deleting file:", err);
+        else console.log("Image file deleted successfully");
+      });
+    }
+    // Delete book from DB
+    await Book.findByIdAndDelete(id);
+
+    res.status(200).json({
+      message: "Book Deleted Successfully",
+    });
+  } catch (error) {
+    console.error("Error deleting book:", error);
+    res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
 });
 
 // update operation
@@ -149,41 +183,37 @@ app.patch("/book/:id", upload.single("image"), async (req, res) => {
     publication,
     isbnNumber,
   } = req.body;
-  const oldBookData = await Book.findById(id);
-  console.log(oldBookData._id);
+  const oldDatas = await Book.findById(id);
+  if (!oldDatas) {
+    return res.status(404).json({ message: "Book not found" });
+  }
 
-  let newFileName;
+  let fileName = oldDatas.imageUrl;
+
   if (req.file) {
-    let oldImageName = "";
-    const oldImageURL = oldBookData.imageUrl;
-
-    if (oldImageURL.startsWith(URL)) {
-      oldImageName = oldImageURL.slice(URL.length());
-      console.log(oldImageName);
-    } else {
-      oldImageName = oldImageURL;
+    // delete old file if it was not a placeholder image
+    if (oldDatas.imageUrl && oldDatas.imageUrl.startsWith(BASE_URL)) {
+      const oldImagePath = oldDatas.imageUrl.slice(BASE_URL.length + 1);
+      fs.unlink(`storage/${oldImagePath}`, (err) => {
+        if (err) console.log("Error deleting old file:", err);
+        else console.log("Old file deleted successfully");
+      });
     }
 
-    file.unlink(`storage/${oldImageName}`, (err) => {
-      if (err) {
-        console.error(err);
-      } else {
-        console.log("File deleted successfully");
-      }
-    });
-    newFileName = URL + req.file.filename;
-    console.log(newFileName);
-
-    console.log("✌🏻");
+    // save new file path
+    fileName = `${BASE_URL}/${req.file.filename}`;
   }
+
   await Book.findByIdAndUpdate(id, {
-    bookName: bookName,
-    bookPrice: bookPrice,
-    authorName: authorName,
-    publication: publication,
-    publishedAt: publishedAt,
-    isbnNumber: isbnNumber,
+    bookName,
+    bookPrice,
+    authorName,
+    publication,
+    publishedAt,
+    isbnNumber,
+    imageUrl: fileName, //  update image URL if changed
   });
+
   res.status(200).json({
     message: "Book Updated Successfully",
   });
